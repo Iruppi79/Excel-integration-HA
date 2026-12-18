@@ -82,6 +82,12 @@ def fmt_coord(lat, lon):
     return f"{abs(lat):.5f}° {'N' if lat >= 0 else 'S'}   {abs(lon):.5f}° {'E' if lon >= 0 else 'W'}"
 
 
+def haversine_km(a, b, c, d):
+    p1, p2 = math.radians(a), math.radians(c)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(d - b) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
 def fit_text(draw, text, fname, max_w, start, minimum=28):
     s = start
     while s > minimum and draw.textlength(text, font=font(fname, s)) > max_w:
@@ -169,6 +175,25 @@ def build(args):
         nf = fit_text(d, args.note, "Inter-SemiBold", tw, 42, 26)
         d.text((tx, y), args.note, font=nf, fill=(236, 238, 244))
         y += nf.size + 14
+    # Route zum fernen Ziel
+    if args.dest:
+        dlat, dlon = args.dest_lat, args.dest_lon
+        km = haversine_km(lat, lon, dlat, dlon)
+        ry = y + 70
+        x1, x2 = tx + 14, tx + tw - 14
+        for xx in range(x1 + 22, x2 - 22, 26):
+            d.ellipse([xx - 4, ry - 4, xx + 4, ry + 4], fill=(255, 255, 255))
+        d.ellipse([x1 - 14, ry - 14, x1 + 14, ry + 14], fill=accent, outline=(255, 255, 255), width=4)
+        d.ellipse([x2 - 14, ry - 14, x2 + 14, ry + 14], outline=(255, 255, 255), width=4)
+        lf = font("Inter-Bold", 26)
+        d.text((x1 - 14, ry + 28), "HIER", font=lf, fill=(255, 255, 255))
+        d.text((x2 + 14, ry + 28), args.dest.upper(), font=lf, fill=(255, 255, 255), anchor="ra")
+        d.text(((x1 + x2) // 2, ry - 24), f"~ {round(km, -1):.0f} km", font=lf, fill=(190, 195, 208), anchor="ms")
+    # Begrüßung oben links
+    if args.greeting:
+        gf = font("InterDisplay-Black", 64)
+        d.text((pad + 3, pad + 3), args.greeting, font=gf, fill=(0, 0, 0))
+        d.text((pad, pad), args.greeting, font=gf, fill=(255, 255, 255))
     # Unten rechts: Koordinaten & Zeit, an Kartenunterkante ausgerichtet
     cf = fit_text(d, fmt_coord(lat, lon), "mono", tw, 30, 18)
     d.text((tx, base), fmt_coord(lat, lon), font=cf, fill=accent if sum(accent) > 200 else (255, 255, 255), anchor="ls")
@@ -190,6 +215,10 @@ if __name__ == "__main__":
     p.add_argument("--title", default="MEIN STANDORT")
     p.add_argument("--subtitle", default="")
     p.add_argument("--note", default="")
+    p.add_argument("--greeting", default="", help='Begrüßung oben im Bild, z. B. "Moin aus Kiel!"')
+    p.add_argument("--dest", default="", help="fernes Ziel, z. B. Berlin")
+    p.add_argument("--dest-lat", type=float, default=52.5200)
+    p.add_argument("--dest-lon", type=float, default=13.4050)
     p.add_argument("--accent", default="#ED1C24", help="Akzentfarbe, z. B. Teamfarbe")
     p.add_argument("--lat", type=float)
     p.add_argument("--lon", type=float)
